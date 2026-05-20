@@ -1,0 +1,521 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=2.5 cm]{geometry}
+\usepackage{parskip}
+\usepackage[spanish,activeacute,es-tabla]{babel}
+\usepackage[hidelinks]{hyperref}
+\usepackage{graphicx}
+\usepackage{amsmath, amsthm, amssymb}
+\usepackage{float}
+\usepackage{xcolor}
+\usepackage{listings}
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.96,0.96,0.96}
+
+
+\lstdefinestyle{estiloPython}{
+    backgroundcolor=\color{backcolour},   
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{blue},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,         
+    breaklines=true,                 
+    captionpos=b,                    
+    keepspaces=true,                 
+    numbers=left,                    
+    numbersep=5pt,                  
+    showspaces=false,                
+    showstringspaces=false,
+    showtabs=false,                  
+    tabsize=4
+}
+
+\lstset{style=estiloPython}
+
+
+
+\title{MACHINE LEARNING: Trabajo de Clasificación binaria}
+\author{Marcos Barba Ballarín}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+\newpage
+
+\section{Introducción}
+Este trabajo tiene como objetivo la construcción de un modelo predictivo que permita anticipar la pérdida o abandono de clientes de una empresa de servicios de telecomunicaciones. Para ello disponemos de un conjunto de datos con información de uso y comportamiento de los clientes, representada mediante 21 variables, de las cuales una codifica si un cliente ha abandonado el servicio o no.
+
+\section{Análisis y depuración de datos}
+La primera tarea que debemos afrontar de cara a la construcción de un modelo predictivo es evaluar la estructura de datos proporcionada, con el objetivo de conocer las variables, comprobar su correcta codificación y depurar la infromación de posibles errores.
+
+Comenzamos por una exploración de la descripción de las variables.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{r|p{10cm}}
+
+\textbf{Variable} & \textbf{Detalle} \\
+\hline
+\textbf{V1} & Estado/región del cliente \\
+\textbf{V2} & Duración de la cuenta con la empresa \\
+\textbf{V3} & Código de área telefónica \\
+\textbf{V4} & Número de teléfono del cliente \\
+\textbf{V5} & Plan internacional contratado (si/no) \\
+\textbf{V6} & Plan de buzón de voz contratado (si/no) \\
+\textbf{V7} & Número de mensajes de buzón de voz \\
+\textbf{V8} & Minutos totales de llamadas diurnas \\
+\textbf{V9} & Número de llamadas diurnas \\
+\textbf{V10} & Coste total de llamadas diurnas \\
+\textbf{V11} & Minutos totales de llamadas vespertinas \\
+\textbf{V12} & Número de llamadas vespertinas \\
+\textbf{V13} & Coste total de llamadas vespertinas \\
+\textbf{V14} & Minutos totales de llamadas nocturnas \\
+\textbf{V15} & Número de llamadas nocturnas \\
+\textbf{V16} & Coste total de llamadas nocturnas \\\
+\textbf{V17} & Minutos totales de llamadas internacionales \\
+\textbf{V18} & Número de llamadas internacionales \\
+\textbf{V19} & Coste total de llamadas internacionales \\
+\textbf{V20} & Número de llamadas al servicio de atención \\
+\textbf{Y} & Variable dependiente que codifica si un cliente ha abandonado el servicio o no (Riesgo de abandono: 1 si está en riesgo, 0 en caso contrario) \\
+\end{tabular}
+\caption{Diccionario de Datos}
+\label{tab:diccionario_datos}
+\end{table}
+
+El diccionario de datos representado en la Tabla \ref{tab:diccionario_datos}, nos proporciona infromación acerca de la naturaleza de las variables. \textbf{V1, V3} son de naturaleza categórica. \textbf{V5, V6} y la variable objetivo \textbf{Y} son categoricas binarias. Las variables \textbf{V2, V8, V10, V11, V13, V14, V16, V17, V19} son numéricas continuas. Finalmente, las variables \textbf{V4, V7, V9, V12, V15, V18, V20} son numéricas discretas.
+
+La variable \textbf{V4} corresponde al <<Número de telefono del cliente>>, que es un identificador único, por lo que no aporta valor predictivo. Se decide retirarlo del conjunto de datos.
+
+Además, comprobamos la existencia de $4$ pares de variables referidas a minutos y coste de las llamadas, sospechosas de estar directamente correalacionadas, la exploración de correlaciones revelará si es así.
+
+Basandonos en el análisis de la naturaleza de las variables, nos aseguramos de su correcta codificación en la estructura de datos.
+
+Continuando con la depuración, ahora más profunda del conjunto de datos, identificamos la existencia de $5662$ registros duplicados, que eliminamos para garantizar la validez de los modelos que se construirán con los datos.
+
+Entre los registros también identificamos algunos valores perdidos.
+
+\begin{table}[H]
+\centering
+\begin{tabular}{r|l}
+\textbf{Variable} & \textbf{nº de valores perdidos} \\
+\hline
+\textbf{V3} & 35 \\
+\textbf{V10} & 13 \\
+\textbf{V14} & 26 \\
+\textbf{V15} & 28 \\
+\textbf{V19} & 16 \\
+\end{tabular}
+\caption{Análisis de valores perdidos por variable.}
+\label{tab:valores_perdidos}
+\end{table}
+
+En la Tabla \ref{tab:valores_perdidos} podemos observar que los datos faltantes se concentran en $5$ variables. Para evitar \textit{Data Leakage} de cara al entrenamiento de los modelos, procederemos al tratamiento de estos valores perdidos tras la separación de los conjuntos de entrenamiento y test.
+
+Ahora sí, nos sumergimos en el análisis de correlaciones entre las variables numéricas.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{graphics/correlation_matrix.png}
+    \caption{Matriz de correlación de las variables numéricas.}
+    \label{fig:correlation_matrix}
+\end{figure}
+
+Como podemos observar en la Figura \ref{fig:correlation_matrix} existe una colinealidad perfecta entre los pares de variables referidos a el coste y los minutos de las llamadas.
+
+\begin{itemize}
+    \item \textbf{V8} (Minutos totales de llamadas diurnas) y \textbf{V10} (Coste total de llamadas diurnas).
+    \item \textbf{V11} (Minutos totales de llamadas vespertinas) y \textbf{V13} (Coste total de llamadas vespertinas).
+    \item \textbf{V14} (Minutos totales de llamadas nocturnas) y \textbf{V16} (Coste total de llamadas nocturnas).
+    \item \textbf{V17} (Minutos totales de llamadas internacionales) y \textbf{V19} (Coste total de llamadas internacionales).
+\end{itemize}
+
+En lugar de eliminar sistemáticamente las variables de minutos o coste, se decide atoptar una estrategia de elimninación condicionada por la calidad de los datos, descartanddo en cada par colineal, el que presenta una mayor cantidad de valores nulos.
+
+En este sentido, se decide eliminar \textbf{V10} (Coste total de llamadas diurnas), \textbf{V14} (Minutos totales de llamadas nocturnas) y \textbf{V19} (Coste total de llamadas internacionales). Como el par referido a las llamadas vespertinas no present en ninguno de los casos valores perdidos, se decide eliminar la varible de coste.
+
+Procedemos ahora a un análisis univariable con el objetivo de conocer las distribuciones. Comenzamos por analizar el balance de la variable objetivo \textbf{Y}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.6\textwidth]{graphics/Y_balance.png}
+    \caption{Distribución de la variable objetivo.}
+    \label{fig:Y_balance}
+\end{figure}
+
+Como podemos comprobar en la Figura \ref{fig:Y_balance}, la variable objetivo presenta una distribución claramente desbalanceada, algo que debemos tener en cuenta de cara al entrenamiento y la evaluación de los modelos.
+
+Continuamos con la distribución de las variables numéricas.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{graphics/numcont_distr.png}
+    \caption{Distribución de las variables continuas diferenciada por variable objetivo.}
+    \label{fig:numcont_distr}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{graphics/numdiscr_distr.png}
+    \caption{Distribución de las variables discretas diferenciada por variable objetivo.}
+    \label{fig:numdiscr_distr}
+\end{figure}
+
+De las Figuras \ref{fig:numcont_distr} y \ref{fig:numdiscr_distr} determinamos que las variables \textbf{V2, V8, V9, V11, V12, V15, V16, V17} presentan normalidad. Las variables \textbf{V7, V18, V20} presentan en cambio, cierto sesgo positivo.
+
+Esta información nos será util para elegir de que forma reescalaremos los datos de cara a la construcción de los modelos.
+
+Tras todo este estudio del conjunto de datos, podemos proceder a la división del conjunto de entrenamiento y test y la aplicación de transformaciones.
+
+Como el el conjunoto de datos es desbalanceado en variable objetivo, la división entrenamiento-test se realiza estratificada, lo que nos asegura que la proporción de clases original se mantenga en los dos subconjuntos resultantes.
+
+Procedemos al planteamiento de los transformadores para las distintas variables
+
+\begin{lstlisting}[language=Python]
+var_cat = ['V1', 'V3']
+var_bin = ['V5', 'V6'] 
+var_numnorm = ['V2', 'V8', 'V9', 'V11', 'V12', 'V15', 'V16', 'V17'] 
+var_numses = ['V7', 'V18', 'V20'] 
+
+pipe_cat = Pipeline([
+    ('imputer', SimpleImputer(strategy='most_frequent')),
+    ('ohe', OneHotEncoder(drop='first', sparse_output=False, handle_unknown='ignore'))
+])
+
+pipe_numnorm = Pipeline([
+    ('imputer', SimpleImputer(strategy='mean')),
+    ('scaler', StandardScaler())
+])
+
+pipe_numses = Pipeline([
+    ('imputer', SimpleImputer(strategy='median')),
+    ('scaler', RobustScaler())
+])
+
+
+preprocesador = ColumnTransformer(
+    transformers=[
+        ('cat', pipe_cat, var_cat),
+        ('numnorm', pipe_numnorm, var_numnorm),
+        ('numses', pipe_numses, var_numses),
+        ('bin', 'passthrough', var_bin)
+    ]
+)
+
+X_train_prep = preprocesador.fit_transform(X_train)
+X_test_prep = preprocesador.transform(X_test)
+\end{lstlisting}
+
+En el código inicialmente se construyen $4$ listas de variables que se trataran de forma distinta. Se plantean $3$ <<mini-pipelines>>:
+\begin{itemize}
+    \item \texttt{pipe\_cat} (variables categoricas): se imputan los valores perdidos por la moda y se realiza One Hot Encoding para codificar las categorías.
+    \item \texttt{pipe\_numnom} (variables numéricas normales): se imputan los valores perdidos por la media y se aplica una estandarización eliminando la media y escalando.
+    \item \texttt{pipe\_numses} (variables numéricas sesgadas): se imputan los valores perdidos por la mediana y se aplica un reescalado robusto (utilizando el rango intercuartílico).
+\end{itemize}
+
+Finalmente se crea un preprocesador, en el que se realiza la transformación de cada variable según su naturaleza, incluyendo las variable binarias, a las que no se les realiza ningún cambio.
+
+El preprocesador se calcula los parámetros de imputación y reescalado únicamente del conjunto de entrenamiento, con esto evitamos \textit{data leackage}, es decir, utilizar información del conjunto de test para el entrenamiento del modelo.
+
+\section{Regresión logística y red neuronal}
+Para construir el primer modelo se decide, de forma previa, realizar una selección de variables con \textit{recursive binary elimination (RFE)}, utiizando una regresión logística como modelo base, y mediante la cual seleccionaremos 5 variables.
+
+\begin{lstlisting}[language=Python]
+selector = RFE(estimator=LogisticRegression(max_iter=1000, random_state=seed), n_features_to_select=5)
+X_train_rfe = selector.fit_transform(X_train_prep, y_train)
+X_test_rfe = selector.transform(X_test_prep)    
+\end{lstlisting}
+
+En el código podemos ver como se define la selección de variables utilizando una regresión logística y para seleccionar las mejores 5 variables. De igual modo, esta selección se aplica teniendo en cuenta únicamente los datos de entrenamiento.
+
+\begin{lstlisting}[language=Python]
+['cat__V1_38.0', 'cat__V1_39.0', 'cat__V1_45.0', 'bin__V5', 'bin__V6']
+\end{lstlisting}
+
+En el código podemos ver listadas las variables seleccionadas por el algoritmo RFE. Basándonos en la selección, la variable \textbf{V1} correspondiente al estado/región del cliente adquiere gran reelevancia, pues aparecen en la selección $3$ de las variables \textit{dummies} creadas por \textit{one-hot-encoding} a partir de dicha variable. Por otro lado podemos observar la aparición de las variables binarias \textbf{V5} y \textbf{V6} referentes a la contratación del plan internacional y del buzón de voz respectivamente.
+
+Para la predicción de la variable objetivo construiremos una red neuronal con una sola capa oculta.
+
+\begin{lstlisting}[language=Python]
+mlp = MLPClassifier(solver='adam', early_stopping=True, random_state=seed)
+\end{lstlisting}
+
+En el código se define una red neuronal genérica, utilizando <<adam>> para la optimización de los pesos. Se implementa además con \textit{early stopping} para detener el entrenamiento cuando la metrica de evaluación elegida no mejore.
+
+\begin{lstlisting}[language=Python]
+scoring_metrics = ['accuracy', 'precision_macro', 'recall_macro', 'f1_macro']
+\end{lstlisting}
+
+En el código se definen las metricas de evaluación a utilizar para cuantificar la calidad del modelo.
+
+\begin{itemize}
+    \item \texttt{accuracy}: proporción de predicciones correctas sobre el total de ejemplos.
+    
+    \item \texttt{precision\_macro}: media de la precisión calculada para cada clase por separado. La precisión mide cuántas de las predicciones positivas son correctas.
+    
+    \item \texttt{recall\_macro}: media del recall (sensibilidad) de cada clase. El recall mide cuántos de los casos reales positivos han sido correctamente identificados.
+    
+    \item \texttt{f1\_macro}: media del F1-score de cada clase. El F1-score es la media armónica entre precisión y recall.
+\end{itemize}
+
+Para seleccionar el resto de hiperparámetros definimos un \textit{grid search} que comparará por validación cruzada estratificada la puntuación en <<accuracy>>, métrica que se ha escogido para optimizar en este modelo.
+
+\begin{lstlisting}[language=Python]
+param_grid= {
+    'hidden_layer_sizes': [7, 15, 19, 23],
+    'activation': ['relu', 'tanh'],
+    'alpha': [0.001, 0.01, 0.1],
+    'learning_rate_init': [0.001, 0.01, 0.1],
+    'max_iter': [200, 500 , 1000]
+}
+
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=seed)
+
+grid_search = GridSearchCV(mlp, param_grid, cv=cv, scoring=scoring_metrics, refit='accuracy', n_jobs=-1)
+
+grid_search.fit(X_train_rfe, y_train)
+\end{lstlisting}
+
+En el código se define una rejilla de hiperparámetros con los que construir el modelo:
+\begin{itemize}
+    \item \texttt{hidden\_layer\_sizes}: nº de neuronas de la capa oculta.
+    \item \texttt{activation}: función de activación de las neuronas de la capa oculta.
+    \item \texttt{alpha}: parámetro de regularización L2.
+    \item \texttt{learning\_rate\_init}: escala inicial con la que el algoritmo de optimización actualiza los pesos (definida constante).
+    \item \texttt{max\_iter}: número máximo de iteraciones.
+\end{itemize}
+
+A continuación se buscan los hiperparámetros que maximizan el <<accuracy>> en una validación cruzada que pone a prueba todas las combinaciones posibles de la rejilla.
+
+Esta primera búsqueda determina que el modelo que maximiza el <<accuracy>> es:
+
+\begin{lstlisting}[language=Python]
+{'activation': 'tanh', 'alpha': 0.001, 'hidden_layer_sizes': 19, 'learning_rate_init': 0.1, 'max_iter': 200}
+\end{lstlisting}
+
+Con el objetivo de mejorar el rendimiento conseguido y basanonos en el resultado obtenido en la primera búsqueda, definimos una segunda rejilla de búsqueda:
+
+\begin{lstlisting}[language=Python]
+param_grid = {
+    'activation': ['relu', 'tanh'],
+    'hidden_layer_sizes': [17, 19, 21],
+    'alpha': [0.0001, 0.0005, 0.001],
+    'learning_rate_init': [0.05, 0.1, 0.15],
+    'max_iter': [100, 150, 200]
+}
+\end{lstlisting}
+
+Obtenemos los siguientes hiperparámetros:
+
+\begin{lstlisting}[language=Python]
+{'activation': 'tanh', 'alpha': 0.0001, 'hidden_layer_sizes': 17, 'learning_rate_init': 0.05, 'max_iter': 100}
+\end{lstlisting}
+
+Con el objetivo de encontrar el umbral de clasificación más adecuado, así como de obtener una visión global del comportamiento del modelo, representamos la curva ROC y calculamos el área bajo la curva AUC.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{graphics/rfe_roc.png}
+    \caption{Curva ROC del modelo (selección RFE).}
+    \label{fig:rfe_roc}
+\end{figure}
+
+\begin{equation*}
+    AUC = 0.698
+\end{equation*}
+
+Calculamos para distintos valores de umbral, las métricas de evaluación.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{graphics/rfe_scores.png}
+    \caption{Evolución de las métricas de evaluación respecto al umbral de clasificación (selección RFE).}
+    \label{fig:rfe_scores}
+\end{figure}
+
+Para este modelo se ha tomado la decisión de priorizar una puntuación alta en <<accuracy>>. No obstante, basandonos en la Figura \ref{fig:rfe_scores} resulta conveniente realizar un nuevo barrido más detallado en la zona de threshods $\in (0.3, 0.5)$ para elegir con criterio el umbral más adecuado. Finalmente se escoge $0.35$, priorizando detectar un mayor número de verdaderos positivos a pesar de un incremento en el número de falsos positivos.
+
+Obtenemos para ese umbral la matriz de confusión y la puntuación del resto de métricas.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{graphics/rfe_confusion_matrix.png}
+    \caption{Matriz de confusión del modelo (selección RFE).}
+    \label{fig:rfe_confusion_matrix}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{cccc}
+\hline
+\textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-score} \\
+\hline
+0.816 & 0.577 & 0.291 & 0.387 \\
+\hline
+\end{tabular}
+\caption{Métricas de evaluación del modelo (selección RFE) para un threshold de $0.35$}
+\end{table}
+
+\section{Árbol de decisión y red neuronal}
+Al igual que en la parte anterior, se construirá una red neuronal con una sola capa oculta para la clasificación. No obstante esta vez, la selección de variables tendrá lugar basándonos en la importancia de las variables, extraida de un árbol de decisión que se entrenará para resolver la misma tarea.
+
+Inicialmente definimos el modelo de árbol de clasificación a utilizar y una rejilla de hiperparámetros para encontrar los más adecuados. Esta vez nuestra métrica de referecia va a ser <<recall\_macro>>.
+
+\begin{lstlisting}[language=Python]
+dt = DecisionTreeClassifier(random_state=seed)
+
+param_grid_dt = {
+    'max_depth': [3, 5, 7, 10],
+    'min_samples_split': [10, 20, 50],
+    'class_weight': ['balanced', None]
+}
+
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=seed)
+
+grid_dt = GridSearchCV(
+    DecisionTreeClassifier(random_state=seed), 
+    param_grid_dt, 
+    cv=cv, 
+    scoring='recall_macro', 
+    n_jobs=-1
+)
+
+grid_dt.fit(X_train_prep, y_train)
+\end{lstlisting}
+
+Obtenemos de esta forma el árbol que maximiza <<recall\_macro>> y podemos extraer de dicho modelo la importancia de las variables, con su respeciva explicabilidad.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{graphics/dt_importance.png}
+    \caption{Importancia de las variables calculada por el árbol de clasificación.}
+    \label{fig:dt_importance}
+\end{figure}
+
+En la Figura \ref{fig:dt_importance} podemos observar cómo con tan solo las primeras $5$ variables logramos una excplicabilidad acumulada superior al $90\%$. Para el árbol entrenado, las variables referentes al número de minutos de llamadas diurnas y vespertinas (\textbf{V8} y \textbf{V11}) adquieren gran importancia. También el número de llamadas al servicio de atención (\textbf{V20}). Las variables referentes a la contratación del plan internacional y los minutos de llamadas internacionales (\textbf{V5} y \textbf{V18}) adquieren relevancia. Por este motivo, decidimos seleccionar dichas variables de cara al entrenamiento de la red neuronal.
+
+\begin{lstlisting}[language=Python]
+['numnorm__V8', 'numses__V20', 'bin__V5', 'numses__V18', 'numnorm__V11']
+\end{lstlisting}
+
+En el código vemos listadas las variables seleccionadas por el árbol de clasificación.
+
+Para la predicción de la variable objetivo construiremos una red neuronal con una sola capa oculta.
+
+\begin{lstlisting}[language=Python]
+mlp = MLPClassifier(solver='adam', early_stopping=True, random_state=seed)
+\end{lstlisting}
+
+En el código se define una red neuronal genérica, utilizando <<adam>> para la optimización de los pesos. Se implementa además con \textit{early stopping} para detener el entrenamiento cuando la metrica de evaluación elegida no mejore.
+
+Para seleccionar el resto de hiperparámetros definimos un \textit{grid search} que comparará por validación cruzada estratificada la puntuación en <<recall\_macro>>, métrica que se ha escogido para optimizar en este modelo.
+
+\begin{lstlisting}[language=Python]
+param_grid_nndt = {
+    'hidden_layer_sizes': [7, 15, 19, 23],
+    'activation': ['relu', 'tanh'],
+    'alpha': [0.001, 0.01, 0.1],
+    'learning_rate_init': [0.001, 0.01, 0.1],
+    'max_iter': [200, 500 , 1000]
+}
+
+grid_search_nndt = GridSearchCV(mlp_dt, param_grid_nndt, cv=cv, scoring=scoring_metrics, refit='recall_macro', n_jobs=-1)
+
+grid_search_nndt.fit(X_train_dt, y_train)
+\end{lstlisting}
+
+Obtenemos los hiperparámetros que consiguen el mejor <<recall\_macro>>:
+
+\begin{lstlisting}[language=Python]
+{'activation': 'relu', 'alpha': 0.001, 'hidden_layer_sizes': 19, 'learning_rate_init': 0.1, 'max_iter': 200}
+\end{lstlisting}
+
+Basándonos en los resultados de esta primera búsqueda, definimos una nueva rejilla de hiperparámetros a evaluar.
+
+\begin{lstlisting}[language=Python]
+param_grid_nndt = {
+    'hidden_layer_sizes': [21, 23, 25, 27],
+    'activation': ['tanh', 'relu'],
+    'alpha': [0.05, 0.1, 0.15],
+    'learning_rate_init': [0.05, 0.1, 0.15],
+    'max_iter': [100, 150, 200]
+}
+
+grid_search_nndt = GridSearchCV(mlp_dt, param_grid_nndt, cv=cv, scoring=scoring_metrics, refit='recall_macro', n_jobs=-1)
+
+grid_search_nndt.fit(X_train_dt, y_train)
+\end{lstlisting}
+
+Obtenemos nuevos hiperparámetros que logran mejoría en las métricas de evaluación:
+
+\begin{lstlisting}[language=Python]
+{'activation': 'tanh', 'alpha': 0.005, 'hidden_layer_sizes': 19, 'learning_rate_init': 0.15, 'max_iter': 100}
+\end{lstlisting}
+
+Para obtener una vision global del comportamiento del modelo en función del umbral de clasificación, representamos la curva ROC y calculamos el área bajo la curva AUC.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{graphics/dt_roc.png}
+    \caption{Curva ROC del modelo (selección árbol de decisión).}
+    \label{fig:dt_roc}
+\end{figure}
+
+\begin{equation*}
+    AUC = 0.910
+\end{equation*}
+
+Calculamos también las métricas de evaluación (ahora en su configuración normal, sin promedio entre las clases) en función del umbral de clasificación.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.7\textwidth]{graphics/dt_scores.png}
+    \caption{Evolución de las métricas de evaluación respecto al umbral de clasificación (selección árbol de decisión).}
+    \label{fig:dt_scores}
+\end{figure}
+
+Basándonos en las puntuaciones obtenidas en la Figura \ref{fig:dt_scores}, estimamos que el umpral óptimo se encuentra $\in (0.25, 0.45)$, por lo que decidimos realizar un barrido más detallado en esa zona. De este último análisis determinamos que el umbral más adecuado, que maximiza <<recall>> pero sin perjudicar enormemente el resto de métricas, es $0.32$.
+
+Obtenemos para ese umbral la matriz de confusión y la puntuación del resto de métricas.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.5\textwidth]{graphics/dt_confusion_matrix.png}
+    \caption{Matriz de confusión del modelo (selección árbol de decisión).}
+    \label{fig:dt_confusion_matrix}
+\end{figure}
+
+\begin{table}[h]
+\centering
+\begin{tabular}{cccc}
+\hline
+\textbf{Accuracy} & \textbf{Precision} & \textbf{Recall} & \textbf{F1-score} \\
+\hline
+0.898 & 0.738 & 0.759 & 0.748 \\
+\hline
+\end{tabular}
+\caption{Métricas de evaluación del modelo (selección árbol de decisión) para un threshold de $0.32$}
+\end{table}
+
+
+\section{Comparación global de modelos}
+Al comparar los resultados de ambas estrategias sobre el conjunto de prueba, se evidencia una superioridad abrumadora del segundo enfoque (Árbol de Decisión + Red Neuronal optimizada por <<recall>>). Mientras que la estrategia basada en Regresión Logística (RFE) apenas logra identificar a un $29.1\%$ de los clientes en riesgo de fuga ($Recall = 0.291$) y presenta un pobre $F1-score = 0.387$, la segunda estrategia alcanza un $Recall = 0.759$ y un $F1-score = 0.748$. Resulta especialmente destacable que la priorización del Recall en el segundo modelo no ha supuesto un sacrificio en el resto de métricas; por el contrario, tanto la <<precision>> (de $0.577$ a $0.738$) como el <<accuracy>> global (de $0.816$ a $0.898$) han experimentado mejoras sustanciales.
+
+Esta drástica diferencia de rendimiento se explica, en primera instancia, por la ntaturaleza de los modelos base utilizados para estraer las variables. La regresión logísitica no es capaz de capturar relaciones no lineales, por lo que se descartan variables que combinadas podrian resultar altamente predictivas. Por el contrario, el árbol de decisión sí es capaz de capturar relaciones no lineales y complejas interacciones entre variables.
+
+El segundo factor que explica la divergencia de resultados radica en la métrica objetivo utilizada para optimizar los hiperparámetros de las redes neuronales. En el contexto desbalanceado de clases del conjunto de datos, optimizar en términos de <<accuracy>> empuja al modelo hacia un sesgo conservador, penalizando la detección de la clase minoritaria (abandonos). La segunda estratrategia de optimización utilizando <<recall>> penaliza más los falsos negativos, aumentando la predicción de positivos a pesar de un descenso en la precisión con la aparición de falsos positivos.
+
+El modelo obtenido por la primera estrategía (RFE + Red Neuronal optimizada por <<accuracy>>) es ventajosa por su simplicidad y eficiencia de computo. Además, al ser un modelo conservador minimiza la aparición de falsos positivos. Sin embargo, no es capaz de capturar las relaciones no lineales (consecuencia del método de selección utilizado). Además, el desbalanceo de clases no permite que la optimización por <<accuracy>> sea una práctica fiable.
+
+El modelo obtenido en segundo lugar (Árbol de Decisión + Red Neuronbal optiizada por <<recall>>) sí consigue capturar patrones no lineales, lo que en definitiva resulta en una mejora del rendimiento global (no solo del <<recall>>). Por otro lado, se trata de un modelo más complejo y computacionalmente más costoso. Finalmente, se obtiene una mayor tasa de falsos positivos como resultado de utilizar el <<recall>> como estrategia.
+
+Desde la perspectiva de negocio de una empresa de telecomunicaciones, el coste de un falso positivo (ofrecer un descuento de retención a un cliente que no se iba a marchar) es marginal en comparación con el coste de un falso negativo (perder definitivamente a un cliente y los ingresos de su ciclo de vida restante). En conclusión, el segundo modelo (Árbol de Decisión + Red Neuronbal optiizada por <<recall>>) es indiscutiblemente el más adecuado para el problema planteado.
+
+
+\end{document}
