@@ -32,4 +32,4 @@ The selected features were used to train **Multilayer Perceptron (MLP) Classifie
 - **Business-driven evaluation:** The final model selection prioritized **Recall** over Accuracy. In the telecom sector, the financial cost of a false negative (losing a customer entirely) heavily outweighs the cost of a false positive (offering a retention discount to a loyal customer).
 
 ## 📄 Documentation & Insights
-For a deep dive into the statistical reasoning, model architecture choices, and the final comparative analysis, please refer to the compiled documentation in docs/technical_report.pdf.
+For a deep dive into the statistical reasoning, model architecture choices, and the final comparative analysis, please refer to the compiled documentation in `docs/technical_report.pdf`.
